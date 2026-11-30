@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventUnex</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <h1>EventUnex</h1>
+
+  <!-- 1. Eventos -->
+  <section>
+    <h2>Eventos</h2>
+    <button id="btnTodos" type="button">Todos</button>
+    <button id="btnFuturos" type="button">Futuros</button>
+    <div id="eventos">Carregando...</div>
+  </section>
+
+  <!-- 2. Inscrição -->
+  <section>
+    <h2>Inscrever participante</h2>
+    <form id="formInscricao">
+      <label>
+        Evento:
+        <select id="selectEvento" required></select>
+      </label>
+      <label>
+        Participante:
+        <select id="selectParticipante" required></select>
+      </label>
+      <button type="submit">Inscrever</button>
+    </form>
+    <div id="msgInscricao" class="msg"></div>
+  </section>
+
+  <!-- 3. Inscritos e Check-in -->
+  <section>
+    <h2>Inscritos e Check-in</h2>
+    <label>
+      Evento:
+      <select id="selectCheckin"></select>
+    </label>
+    <div id="inscritos">Selecione um evento.</div>
+    <div id="msgCheckin" class="msg"></div>
+  </section>
+
+  <script>
+    const API = '/api';
+    let apenasFuturos = false;
+
+    const eventosEl = document.getElementById('eventos');
+    const selectEventoEl = document.getElementById('selectEvento');
+    const selectParticipanteEl = document.getElementById('selectParticipante');
+    const selectCheckinEl = document.getElementById('selectCheckin');
+    const inscritosEl = document.getElementById('inscritos');
+    const formInscricaoEl = document.getElementById('formInscricao');
+    const msgInscricaoEl = document.getElementById('msgInscricao');
+    const msgCheckinEl = document.getElementById('msgCheckin');
+
+    async function carregarEventos() {
+      const url = apenasFuturos ? `${API}/eventos?data=futuros` : `${API}/eventos`;
+      const res = await fetch(url);
+      const dados = await res.json();
+
+      if (!res.ok) {
+        eventosEl.textContent = dados.error || 'Erro ao carregar eventos.';
+        return;
+      }
+
+      if (!dados.length) {
+        eventosEl.textContent = 'Nenhum evento.';
+      } else {
+        eventosEl.innerHTML = dados.map(ev => `
+          <div class="card">
+            <strong>${ev.titulo}</strong><br />
+            Data: ${new Date(ev.data).toLocaleString('pt-BR')}<br />
+            Local: ${ev.local}<br />
+            Vagas restantes: <strong>${ev.vagas_restantes}</strong> / ${ev.vagas}
+          </div>
+        `).join('');
+      }
+
+      const opts = '<option value="">Escolha...</option>' + dados.map(ev =>
+        `<option value="${ev.id}">${ev.titulo} (${ev.vagas_restantes} vagas)</option>`
+      ).join('');
+
+      const atualInsc = selectEventoEl.value;
+      const atualChk = selectCheckinEl.value;
+      selectEventoEl.innerHTML = opts;
+      selectCheckinEl.innerHTML = opts;
+      if (atualInsc) selectEventoEl.value = atualInsc;
+      if (atualChk) selectCheckinEl.value = atualChk;
+    }
+
+    async function carregarParticipantes() {
+      const res = await fetch(`${API}/participantes`);
+      const dados = await res.json();
+      if (!res.ok) return;
+
+      const atual = selectParticipanteEl.value;
+      selectParticipanteEl.innerHTML = '<option value="">Escolha...</option>' + dados.map(p =>
+        `<option value="${p.id}">${p.nome}</option>`
+      ).join('');
+      if (atual) selectParticipanteEl.value = atual;
+    }
+
+    async function carregarInscritos(eventoId) {
+      msgCheckinEl.textContent = '';
+      if (!eventoId) {
+        inscritosEl.textContent = 'Selecione um evento.';
+        return;
+      }
+
+      const res = await fetch(`${API}/eventos/${eventoId}/inscritos`);
+      const dados = await res.json();
+
+      if (!res.ok) {
+        inscritosEl.textContent = dados.error || 'Erro ao buscar inscritos.';
+        return;
+      }
+
+      if (!dados.inscritos.length) {
+        inscritosEl.textContent = 'Sem inscritos neste evento.';
+        return;
+      }
+
+      inscritosEl.innerHTML = dados.inscritos.map(ins => `
+        <div class="card">
+          <strong>${ins.participantes?.nome || 'ID ' + ins.participante_id}</strong> —
+          ${ins.presenca ? 'Presente' : 'Pendente'}
+          <button type="button" onclick="checkin(${ins.id}, ${!ins.presenca})">
+            ${ins.presenca ? 'Desfazer' : 'Check-in'}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function checkin(id, presenca) {
+      const res = await fetch(`${API}/inscricoes/${id}/checkin`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ presenca })
+      });
+      const dados = await res.json();
+      msgCheckinEl.textContent = res.ok ? 'Check-in atualizado!' : (dados.error || 'Erro no check-in.');
+      await carregarInscritos(selectCheckinEl.value);
+    }
+
+    formInscricaoEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const evento_id = Number(selectEventoEl.value);
+      const participante_id = Number(selectParticipanteEl.value);
+
+      const res = await fetch(`${API}/inscricoes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ evento_id, participante_id })
+      });
+      const dados = await res.json();
+
+      if (!res.ok) {
+        msgInscricaoEl.textContent = dados.error || 'Erro na inscrição.';
+        return;
+      }
+
+      msgInscricaoEl.textContent = 'Inscrição feita!';
+      await carregarEventos();
+      if (selectCheckinEl.value === String(evento_id)) {
+        await carregarInscritos(evento_id);
+      }
+    });
+
+    document.getElementById('btnTodos').addEventListener('click', () => {
+      apenasFuturos = false;
+      carregarEventos();
+    });
+
+    document.getElementById('btnFuturos').addEventListener('click', () => {
+      apenasFuturos = true;
+      carregarEventos();
+    });
+
+    selectCheckinEl.addEventListener('change', (e) => {
+      carregarInscritos(e.target.value);
+    });
+
+    carregarEventos();
+    carregarParticipantes();
+  </script>
+</body>
+</html>
