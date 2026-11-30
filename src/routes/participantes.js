@@ -3,11 +3,18 @@ const supabase = require('../supabase');
 
 const router = express.Router();
 
+// Confere nome, e-mail e curso. Devolve a mensagem de erro ou null se estiver tudo certo
+// (usada no POST e no PUT)
 function validarParticipante(body) {
   const { nome, email, curso } = body;
 
   if (!nome || !email || !curso) {
     return 'Campos obrigatórios: nome, email e curso.';
+  }
+
+  // trim() tira os espaços: um nome só com espaços conta como vazio
+  if (String(nome).trim() === '' || String(curso).trim() === '') {
+    return 'Nome e curso não podem ficar em branco.';
   }
 
   const emailLimpo = String(email).trim();
@@ -43,7 +50,7 @@ router.get('/:id', async (req, res) => {
     .from('participantes')
     .select('*')
     .eq('id', id)
-    .maybeSingle();
+    .maybeSingle(); // devolve o participante ou null (sem erro) quando o id não existe
 
   if (error) {
     return res.status(500).json({ error: error.message });
@@ -76,6 +83,7 @@ router.post('/', async (req, res) => {
     .single();
 
   if (error) {
+    // 23505 é o código do PostgreSQL para "valor repetido": o e-mail é unique no banco
     if (error.code === '23505') {
       return res.status(409).json({ error: 'Já existe um participante com este e-mail.' });
     }
@@ -146,7 +154,8 @@ router.delete('/:id', async (req, res) => {
     return res.status(404).json({ error: 'Participante não encontrado.' });
   }
 
-  return res.status(200).json({ deleted: true, id: data.id });
+  // 204 = deu certo e não há nada para devolver no corpo
+  return res.status(204).send();
 });
 
 module.exports = router;

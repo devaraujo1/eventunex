@@ -3,28 +3,6 @@ const supabase = require('../supabase');
 
 const router = express.Router();
 
-// Listar todas as inscrições com dados relacionados de evento e participante
-router.get('/', async (req, res) => {
-  const { data, error } = await supabase
-    .from('inscricoes')
-    .select(`
-      id,
-      evento_id,
-      participante_id,
-      data_inscricao,
-      presenca,
-      eventos (id, titulo, data, local),
-      participantes (id, nome, email, curso)
-    `)
-    .order('id', { ascending: true });
-
-  if (error) {
-    return res.status(500).json({ error: error.message });
-  }
-
-  return res.status(200).json(data);
-});
-
 // Realizar uma inscrição aplicando regras de evento encerrado, duplicidade e lotação
 router.post('/', async (req, res) => {
   const eventoId = Number(req.body.evento_id);
@@ -41,7 +19,7 @@ router.post('/', async (req, res) => {
     .from('eventos')
     .select('id, titulo, data, vagas')
     .eq('id', eventoId)
-    .maybeSingle();
+    .maybeSingle(); // devolve o evento ou null se o id não existir
 
   if (erroEvento) {
     return res.status(500).json({ error: erroEvento.message });
@@ -103,6 +81,8 @@ router.post('/', async (req, res) => {
     .single();
 
   if (error) {
+    // 23505 é o código do PostgreSQL para "valor repetido" (unique evento_id + participante_id).
+    // Garante o 409 mesmo se duas inscrições iguais chegarem ao mesmo tempo
     if (error.code === '23505') {
       return res.status(409).json({ error: 'Participante já está inscrito neste evento.' });
     }
@@ -112,15 +92,19 @@ router.post('/', async (req, res) => {
   return res.status(201).json(data);
 });
 
-// Realizar check-in (marca presenca = tue)
+// Realizar check-in (marca presenca = true)
 router.patch('/:id/checkin', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) {
     return res.status(400).json({ error: 'ID inválido.' });
   }
 
-  const novaPresenca =
-    typeof req.body?.presenca === 'boolean' ? req.body.presenca : true;
+  // Sem corpo marca presença. Com { "presenca": false } desfaz o check-in.
+  // req.body pode vir vazio (undefined) quando o PATCH não manda corpo
+  let novaPresenca = true;
+  if (req.body && typeof req.body.presenca === 'boolean') {
+    novaPresenca = req.body.presenca;
+  }
 
   const { data, error } = await supabase
     .from('inscricoes')
@@ -160,7 +144,8 @@ router.delete('/:id', async (req, res) => {
     return res.status(404).json({ error: 'Inscrição não encontrada.' });
   }
 
-  return res.status(200).json({ deleted: true, id: data.id });
+  // 204 = deu certo e não há nada para devolver no corpo
+  return res.status(204).send();
 });
 
 module.exports = router;

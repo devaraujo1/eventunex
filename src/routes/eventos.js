@@ -3,10 +3,16 @@ const supabase = require('../supabase');
 
 const router = express.Router();
 
+// Confere os campos do evento. Devolve a mensagem de erro ou null se estiver tudo certo
+// (usada no POST e no PUT)
 function validarEvento(body) {
   const { titulo, data, local, vagas } = body;
   if (!titulo || !data || !local || vagas === undefined || vagas === null) {
     return 'Campos obrigatórios: titulo, data, local e vagas.';
+  }
+  // trim() tira os espaços: um título só com espaços conta como vazio
+  if (String(titulo).trim() === '' || String(local).trim() === '') {
+    return 'Título e local não podem ficar em branco.';
   }
   const vagasNum = Number(vagas);
   if (!Number.isInteger(vagasNum) || vagasNum < 0) {
@@ -19,7 +25,25 @@ function validarEvento(body) {
   return null;
 }
 
-// Contar inscrições por evento e devolver mapa 
+// Monta o objeto que vai para o banco (usado no POST e no PUT).
+// A descrição é opcional: se não vier, grava null
+function montarEvento(body) {
+  let descricao = null;
+  if (body.descricao) {
+    descricao = body.descricao;
+  }
+
+  return {
+    titulo: String(body.titulo).trim(),
+    descricao: descricao,
+    data: body.data,
+    local: String(body.local).trim(),
+    vagas: Number(body.vagas),
+  };
+}
+
+// Conta quantas inscrições cada evento tem. Devolve um objeto no formato
+// { idDoEvento: quantidade }, por exemplo { 1: 4, 2: 3 }
 async function contarInscritosPorEvento() {
   const { data, error } = await supabase
     .from('inscricoes')
@@ -41,6 +65,7 @@ router.get('/', async (req, res) => {
     .select('*')
     .order('id', { ascending: true });
 
+  // ?data=futuros: gte = "maior ou igual", então só vêm eventos de agora em diante
   if (req.query.data === 'futuros') {
     query = query.gte('data', new Date().toISOString());
   }
@@ -51,6 +76,7 @@ router.get('/', async (req, res) => {
   const { contagem, error: erroContagem } = await contarInscritosPorEvento();
   if (erroContagem) return res.status(500).json({ error: erroContagem.message });
 
+  // Vagas restantes = vagas do evento - inscritos. Math.max evita número negativo
   const resultado = (eventos || []).map((ev) => {
     const inscritosCount = contagem[ev.id] || 0;
     return {
@@ -73,7 +99,7 @@ router.get('/:id/inscritos', async (req, res) => {
     .from('eventos')
     .select('id, titulo, data, local, vagas')
     .eq('id', id)
-    .maybeSingle();
+    .maybeSingle(); // devolve o registro ou null (sem erro) quando o id não existe, por isso dá para responder 404
 
   if (erroEvento) return res.status(500).json({ error: erroEvento.message });
   if (!evento) return res.status(404).json({ error: 'Evento não encontrado.' });
@@ -138,13 +164,7 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: erroValidacao });
   }
 
-  const payload = {
-    titulo: String(req.body.titulo).trim(),
-    descricao: req.body.descricao ?? null,
-    data: req.body.data,
-    local: String(req.body.local).trim(),
-    vagas: Number(req.body.vagas),
-  };
+  const payload = montarEvento(req.body);
 
   const { data, error } = await supabase
     .from('eventos')
@@ -168,13 +188,21 @@ router.put('/:id', async (req, res) => {
     return res.status(400).json({ error: erroValidacao });
   }
 
-  const payload = {
-    titulo: String(req.body.titulo).trim(),
-    descricao: req.body.descricao ?? null,
-    data: req.body.data,
-    local: String(req.body.local).trim(),
-    vagas: Number(req.body.vagas),
-  };
+  const payload = montarEvento(req.body);
+
+  // Conta os inscritos antes de salvar: as vagas não podem ficar abaixo disso
+  const { count, error: erroContagem } = await supabase
+    .from('inscricoes')
+    .select('*', { count: 'exact', head: true })
+    .eq('evento_id', id);
+
+  if (erroContagem) return res.status(500).json({ error: erroContagem.message });
+
+  if (payload.vagas < count) {
+    return res.status(409).json({
+      error: 'O evento já tem ' + count + ' inscritos. O número de vagas não pode ser menor que isso.',
+    });
+  }
 
   const { data, error } = await supabase
     .from('eventos')
@@ -185,13 +213,6 @@ router.put('/:id', async (req, res) => {
 
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: 'Evento não encontrado.' });
-
-  const { count, error: erroContagem } = await supabase
-    .from('inscricoes')
-    .select('*', { count: 'exact', head: true })
-    .eq('evento_id', id);
-
-  if (erroContagem) return res.status(500).json({ error: erroContagem.message });
 
   return res.status(200).json({
     ...data,
@@ -215,7 +236,9 @@ router.delete('/:id', async (req, res) => {
 
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: 'Evento não encontrado.' });
-  return res.status(200).json({ deleted: true, id: data.id });
+
+  // 204 = deu certo e não há nada para devolver no corpo
+  return res.status(204).send();
 });
 
 module.exports = router;
