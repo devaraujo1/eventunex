@@ -1,8 +1,6 @@
-// Funções usadas tanto na página do aluno (aluno.js) quanto na do organizador.
-// Este arquivo é carregado primeiro, porque os outros usam o que está aqui
+// Funções usadas pelas duas páginas, por isso este arquivo carrega primeiro
 const API = "/api";
 
-// Esconde todas as telas da página e mostra só a que foi pedida
 function mostrarTela(id) {
   for (const tela of document.querySelectorAll("main > section")) {
     tela.classList.add("escondido");
@@ -10,8 +8,7 @@ function mostrarTela(id) {
   document.getElementById(id).classList.remove("escondido");
 }
 
-// Cria um elemento já com classe e texto. textContent evita que um título
-// vindo do banco seja interpretado como HTML
+// textContent pra não interpretar como HTML o que vem do banco
 function criarElemento(tag, classe, texto) {
   const elemento = document.createElement(tag);
   if (classe) elemento.className = classe;
@@ -30,8 +27,7 @@ function formatarData(dataIso) {
   return new Date(dataIso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
-// Monta a linha com nome, e-mail e curso de um participante.
-// Usada na lista de presença (checkin.js) e em gerenciar inscrições
+// Usada no check-in e nas inscrições
 function criarLinhaParticipante(participante, classeLinha) {
   const linha = criarElemento("div", classeLinha);
 
@@ -48,15 +44,12 @@ async function chamarApi(metodo, caminho, corpo) {
   const opcoes = { method: metodo, headers: { "Content-Type": "application/json" } };
   if (corpo) opcoes.body = JSON.stringify(corpo);
 
-  // Se o organizador fez login, manda o token. Na página do aluno não tem token,
-  // e as rotas que o aluno usa são públicas
   const token = localStorage.getItem("token");
   if (token) opcoes.headers["x-organizador-token"] = token;
 
   const resposta = await fetch(API + caminho, opcoes);
 
-  // 401 numa rota protegida: token errado ou apagado. Apaga o token e recarrega,
-  // e a página do organizador volta para o login
+  // 401: token errado ou apagado. Limpa e recarrega, voltando para o login
   if (resposta.status === 401 && caminho !== "/login") {
     localStorage.removeItem("token");
     location.reload();

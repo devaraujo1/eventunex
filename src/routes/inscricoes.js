@@ -1,3 +1,4 @@
+// O aluno se inscreve sem login; check-in e cancelar são só do organizador
 const express = require('express');
 const supabase = require('../supabase');
 const exigirOrganizador = require('../auth');
@@ -6,7 +7,6 @@ const { contarInscritos } = require('../consultas');
 
 const router = express.Router();
 
-// Realizar uma inscrição aplicando regras de evento encerrado, duplicidade e lotação
 router.post('/', async (req, res) => {
   const eventoId = Number(req.body.evento_id);
   const participanteId = Number(req.body.participante_id);
@@ -17,12 +17,11 @@ router.post('/', async (req, res) => {
     });
   }
 
-  // 1. Verificar se o evento existe, se já encerrou e quantas vagas possui
   const { data: evento, error: erroEvento } = await supabase
     .from('eventos')
     .select('id, titulo, data, vagas')
     .eq('id', eventoId)
-    .maybeSingle(); // devolve o evento ou null se o id não existir
+    .maybeSingle();
 
   if (erroEvento) return res.status(500).json({ error: erroEvento.message });
   if (!evento) return res.status(404).json({ error: 'Evento não encontrado.' });
@@ -31,7 +30,6 @@ router.post('/', async (req, res) => {
     return res.status(409).json({ error: 'Não é possível realizar inscrição em evento já encerrado.' });
   }
 
-  // 2. Verificar se o participante existe
   const { data: participante, error: erroParticipante } = await supabase
     .from('participantes')
     .select('id, nome')
@@ -41,7 +39,6 @@ router.post('/', async (req, res) => {
   if (erroParticipante) return res.status(500).json({ error: erroParticipante.message });
   if (!participante) return res.status(404).json({ error: 'Participante não encontrado.' });
 
-  // 3. Verificar se já existe inscrição do participante neste evento
   const { data: jaInscrito, error: erroDuplicada } = await supabase
     .from('inscricoes')
     .select('id')
@@ -55,7 +52,6 @@ router.post('/', async (req, res) => {
     return res.status(409).json({ error: 'Participante já está inscrito neste evento.' });
   }
 
-  // 4. Conferir se o evento já atingiu o limite de vagas
   const { count, error: erroContagem } = await contarInscritos(eventoId);
   if (erroContagem) return res.status(500).json({ error: erroContagem.message });
 
@@ -63,7 +59,6 @@ router.post('/', async (req, res) => {
     return res.status(409).json({ error: 'Evento lotado: não há mais vagas disponíveis.' });
   }
 
-  // 5. Inserir a inscrição no banco
   const { data, error } = await supabase
     .from('inscricoes')
     .insert([{ evento_id: eventoId, participante_id: participanteId }])
@@ -71,8 +66,7 @@ router.post('/', async (req, res) => {
     .single();
 
   if (error) {
-    // 23505 é o código do PostgreSQL para "valor repetido" (unique evento_id + participante_id).
-    // Garante o 409 mesmo se duas inscrições iguais chegarem ao mesmo tempo
+    // 23505 = unique violado, caso duas inscrições iguais cheguem ao mesmo tempo
     if (error.code === '23505') {
       return res.status(409).json({ error: 'Participante já está inscrito neste evento.' });
     }
@@ -82,13 +76,12 @@ router.post('/', async (req, res) => {
   return res.status(201).json(data);
 });
 
-// Realizar check-in (marca presenca = true)
+// PATCH porque muda só um campo
 router.patch('/:id/checkin', exigirOrganizador, async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
 
-  // Sem corpo marca presença. Com { "presenca": false } desfaz o check-in.
-  // req.body pode vir vazio (undefined) quando o PATCH não manda corpo
+  // Sem corpo marca presença; com { "presenca": false } desfaz o check-in
   let novaPresenca = true;
   if (req.body && typeof req.body.presenca === 'boolean') {
     novaPresenca = req.body.presenca;
@@ -107,7 +100,6 @@ router.patch('/:id/checkin', exigirOrganizador, async (req, res) => {
   return res.status(200).json(data);
 });
 
-// Remover uma inscrição pelo id
 router.delete('/:id', exigirOrganizador, async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
@@ -122,7 +114,6 @@ router.delete('/:id', exigirOrganizador, async (req, res) => {
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: 'Inscrição não encontrada.' });
 
-  // 204 = deu certo e não há nada para devolver no corpo
   return res.status(204).send();
 });
 

@@ -1,14 +1,11 @@
-// Organizador: login, sair e o início da página.
-// Este arquivo é carregado por último no organizador.html, depois de comum.js,
-// checkin.js, gerenciar-eventos.js e gerenciar-inscricoes.js, porque é ele que
-// começa a página (chama entrar() ou sair() lá embaixo)
+// Login, sair e início da página. Carrega por último porque é ele que começa tudo
 
 let eventoEmEdicao = null;       // id do evento sendo editado (null = cadastrando um novo)
 let participanteEmEdicao = null; // id do participante sendo editado
 
 // O token fica salvo no navegador, então recarregar a página não pede login de novo
 document.getElementById("form-login").addEventListener("submit", async function (envio) {
-  envio.preventDefault(); // impede a página de recarregar
+  envio.preventDefault();
 
   const email = document.getElementById("login-email").value.trim();
   const senha = document.getElementById("login-senha").value;
@@ -36,7 +33,7 @@ function sair() {
   mostrarTela("tela-login");
 }
 
-// Preenche um <select> com todos os eventos (usado no check-in e nas inscrições)
+// Usado no check-in e nas inscrições
 async function preencherSelectEventos(idSelect) {
   const resultado = await chamarApi("GET", "/eventos");
 

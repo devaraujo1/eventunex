@@ -5,8 +5,7 @@ body {
   color: #222;
 }
 
-/* Mobile-first: os estilos base são para celular e a media query
-   no fim do arquivo ajusta para telas maiores */
+/* Mobile-first: a media query no fim ajusta para telas maiores */
 
 header {
   background: #2b5cff;

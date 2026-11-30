@@ -1,5 +1,4 @@
-// Organizador: lista de presença (check-in) de um evento.
-// Só tem funções: quem chama abrirCheckin() é o organizador.js, carregado depois
+// Lista de presença. Quem chama abrirCheckin() é o organizador.js
 
 async function abrirCheckin() {
   mostrarTela("tela-checkin");
@@ -31,7 +30,6 @@ async function mostrarInscritos() {
   }
 
   for (const inscricao of detalhesDoEvento.inscritos) {
-    // Quem já está presente ganha a borda verde e o botão de desfazer
     let classeLinha = "linha";
     let textoBotao = "Check-in";
     let classeBotao = "botao";

@@ -1,12 +1,10 @@
-// Página do aluno: vitrine de eventos, formulário de inscrição e confirmação.
-// Usa as funções do comum.js, que é carregado antes deste arquivo
+// Página do aluno: vitrine, inscrição e confirmação
 
 let eventoEscolhido = null; // evento que o aluno escolheu para se inscrever
 
 async function abrirInscricoes() {
   mostrarTela("tela-lista");
 
-  // Só eventos que ainda não aconteceram
   const resultado = await chamarApi("GET", "/eventos?data=futuros");
   const eventos = resultado.dados;
 
@@ -19,7 +17,6 @@ async function abrirInscricoes() {
   }
 
   for (const evento of eventos) {
-    // Textos e classe do cartão mudam se o evento estiver esgotado
     let classeCartao = "cartao";
     let status = "Vagas abertas";
     let textoBotao = "Participar";
@@ -77,7 +74,6 @@ function validar(nome, email, curso) {
     valido = false;
   }
 
-  // Confere se tem algo@algo.algo
   if (!/^\S+@\S+\.\S+$/.test(email)) {
     mostrarErro("email", "Digite um e-mail válido.");
     valido = false;
@@ -91,7 +87,7 @@ function validar(nome, email, curso) {
   return valido;
 }
 
-// Cadastra o participante. Se o e-mail já existe (409), reaproveita o cadastro antigo
+// Se o e-mail já existe (409), reaproveita o cadastro
 async function buscarOuCriarParticipante(nome, email, curso) {
   const resultado = await chamarApi("POST", "/participantes", { nome, email, curso });
 
@@ -108,7 +104,7 @@ async function buscarOuCriarParticipante(nome, email, curso) {
 }
 
 document.getElementById("formulario").addEventListener("submit", async function (envio) {
-  envio.preventDefault(); // impede a página de recarregar
+  envio.preventDefault();
 
   const nome = document.getElementById("nome").value.trim();
   const email = document.getElementById("email").value.trim();
@@ -141,5 +137,4 @@ document.getElementById("formulario").addEventListener("submit", async function 
   }
 });
 
-// Ao abrir a página, já mostra a vitrine
 abrirInscricoes();

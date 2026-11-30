@@ -1,434 +1,115 @@
 # EventUnex
 
-Projeto 4 da OAT2: **EventUnex – Eventos Acadêmicos e Inscrições**.
+Projeto 4 da OAT2 - Eventos Acadêmicos e Inscrições
 
-API REST em Node.js + Express para divulgar eventos acadêmicos (palestras, minicursos, workshops e semanas acadêmicas) e gerenciar as inscrições dos participantes. Os dados ficam em um banco PostgreSQL em produção no Supabase, então tudo o que é cadastrado continua salvo mesmo depois de reiniciar o servidor.
+Disciplina: Desenvolvimento de API's
 
-A interface web é *mobile-first* e consome a própria API com `fetch`. Ela tem duas áreas:
+Professor: Ramon da Paixão Muricy
 
-- **Aluno:** vitrine com os próximos eventos e as vagas restantes, e formulário de inscrição.
-- **Organizador:** check-in (lista de presença), cadastro/edição/exclusão de eventos e gerenciamento das inscrições e dos participantes.
-
-## Integrantes
-
+Integrantes:
 - Vitor Hugo de Meneses Cerqueira
 - Heitor Sales Souza
 - Murilo Vinicius Lima de Araújo
 
-Disciplina: Desenvolvimento de API's — Professor: Ramon da Paixão Muricy — Instituição: UNEX
+## Sobre
 
-## Tecnologias
+API feita em Node.js com Express para cadastrar eventos da faculdade (palestras, minicursos, workshops) e as inscrições dos alunos. O banco é PostgreSQL no Supabase.
 
-- Node.js e Express.js (servidor e rotas)
-- Supabase (PostgreSQL em produção) com a biblioteca `@supabase/supabase-js`
-- dotenv (variáveis de ambiente)
-- bcryptjs (hash da senha do organizador)
-- HTML, CSS e JavaScript puro no front-end (`fetch` e DOM)
+Também fizemos as telas em HTML, CSS e JS puro:
+- `index.html`: o aluno vê os próximos eventos e se inscreve
+- `organizador.html`: o organizador faz login e cadastra eventos, faz o check-in e gerencia as inscrições
 
-## Estrutura de pastas
-
-```
-OAT-2B/
-├── server.js              # inicia o Express, monta as rotas, /health e serve a pasta public
-├── src/
-│   ├── supabase.js        # conexão com o Supabase usando o .env
-│   ├── auth.js            # confere o token do organizador nas rotas protegidas
-│   ├── validacoes.js      # lerId e validação/montagem de eventos e participantes
-│   ├── consultas.js       # contagem de inscritos (usada em mais de uma rota)
-│   ├── criar-organizador.js # cadastra organizador pelo terminal (senha em hash)
-│   └── routes/
-│       ├── eventos.js       # CRUD de eventos, filtro ?data=futuros e lista de inscritos
-│       ├── participantes.js # CRUD de participantes
-│       ├── inscricoes.js    # inscrição, cancelamento e check-in
-│       └── login.js         # login do organizador (única rota do organizador sem token)
-├── public/
-│   ├── index.html             # página do aluno (programação e inscrição)
-│   ├── organizador.html       # página do organizador (login e telas de gestão)
-│   ├── style.css              # estilos mobile-first
-│   ├── comum.js               # funções usadas nas duas páginas, incluindo o chamarApi
-│   ├── aluno.js               # vitrine, formulário de inscrição e confirmação
-│   ├── checkin.js             # lista de presença (Check-in e Desfazer)
-│   ├── gerenciar-eventos.js   # cadastrar, editar e excluir eventos
-│   ├── gerenciar-inscricoes.js # editar participante, cancelar inscrição, excluir participante
-│   └── organizador.js         # login, sair e início da página do organizador
-├── schema/
-│   └── schema.sql         # criação das tabelas no Supabase
-├── .env.example           # variáveis necessárias (sem valores)
-├── .gitignore
-├── package.json
-└── README.md
-```
-
-Os arquivos JavaScript do front não usam `import`: o navegador roda cada `<script>` na ordem em que aparece no HTML, e todos dividem as mesmas funções. Por isso o `comum.js` vem primeiro (os outros usam as funções dele) e, no `organizador.html`, o `organizador.js` vem por último (é ele que começa a página).
-
-## Banco de dados
-
-O banco é um PostgreSQL hospedado no Supabase. São três tabelas relacionadas (uma inscrição liga um participante a um evento) e a tabela `organizadores`, usada só no login.
-
-| Tabela | Campos |
-| :--- | :--- |
-| `eventos` | `id`, `titulo`, `descricao`, `data`, `local`, `vagas`, `created_at` |
-| `participantes` | `id`, `nome`, `email` (único), `curso`, `created_at` |
-| `inscricoes` | `id`, `evento_id`, `participante_id`, `data_inscricao`, `presenca` |
-| `organizadores` | `id`, `nome`, `email` (único), `senha`, `created_at` |
-
-O SQL que cria as tabelas está no arquivo [`schema/schema.sql`](schema/schema.sql). Para usar em um projeto novo do Supabase, abra o **SQL Editor**, cole o conteúdo do arquivo e clique em **Run**.
-
-- `on delete cascade`: ao excluir um evento ou um participante, as inscrições ligadas a ele também são apagadas.
-- `unique (evento_id, participante_id)`: o banco também impede a mesma pessoa duas vezes no mesmo evento.
-- RLS (Row Level Security) fica ligado, com uma política aberta para a chave pública usada pela API. Isso é aceitável em um trabalho acadêmico; em um sistema real as políticas limitariam quem pode gravar.
-
-## Variáveis de ambiente
-
-As chaves do banco não ficam no código. Elas são lidas do arquivo `.env`, que está no `.gitignore`. O `.env.example` mostra quais variáveis são necessárias:
-
-| Variável | Para que serve |
-| :--- | :--- |
-| `PORT` | Porta do servidor (padrão 3000) |
-| `SUPABASE_URL` | Endereço do projeto no Supabase (Project Settings > API) |
-| `SUPABASE_KEY` | Chave pública (anon/publishable) do projeto |
-| `ORGANIZADOR_TOKEN` | Texto secreto que libera as rotas do organizador (invente um valor) |
-
-## Login do organizador
-
-O aluno usa `http://localhost:3000` sem login. O organizador entra em `http://localhost:3000/organizador.html`.
-
-1. Cadastre um organizador. Não existe tela nem rota para isso: o cadastro fica só no back-end, de um destes jeitos:
-   - pelo terminal, na pasta do projeto:
-     ```bash
-     node src/criar-organizador.js "Organizador" organizador@unex.edu.br sua-senha
-     ```
-   - ou direto no Supabase (SQL Editor):
-     ```sql
-     create extension if not exists pgcrypto with schema extensions;
-     insert into organizadores (nome, email, senha)
-     values ('Organizador', 'organizador@unex.edu.br', extensions.crypt('sua-senha', extensions.gen_salt('bf')));
-     ```
-2. O login (`POST /api/login`) busca o organizador pelo e-mail, confere a senha com `bcrypt.compare` e devolve o `ORGANIZADOR_TOKEN`.
-3. O front guarda o token no `localStorage` e manda no header `x-organizador-token` em toda chamada do organizador.
-4. As rotas marcadas com **(organizador)** na tabela de endpoints respondem `401` sem esse header.
-
-A senha é guardada como hash bcrypt: nem quem abre o banco consegue ver a senha. Simplificação do trabalho: o token é o mesmo para todo organizador (num sistema real cada login geraria um token próprio, por exemplo JWT).
-
-## Como instalar e executar
-
-1. Clone o repositório e entre na pasta do projeto.
-
-2. Instale as dependências:
+## Como rodar
 
 ```bash
 npm install
 ```
 
-3. Crie o arquivo `.env` a partir do `.env.example` e preencha `SUPABASE_URL`, `SUPABASE_KEY` e `ORGANIZADOR_TOKEN`:
+Criar o arquivo `.env` (dá pra copiar o `.env.example`) com:
+
+```
+PORT=3000
+SUPABASE_URL=url do projeto no supabase
+SUPABASE_KEY=chave anon do supabase
+ORGANIZADOR_TOKEN=qualquer texto
+```
+
+Se o banco ainda não tiver as tabelas, rodar o `schema/schema.sql` no SQL Editor do Supabase.
 
 ```bash
-copy .env.example .env
+npm start
 ```
 
-(No Linux/macOS, use `cp .env.example .env`.)
+Depois é só abrir http://localhost:3000. A rota http://localhost:3000/health serve pra ver se o banco conectou.
 
-4. Se as tabelas ainda não existirem, abra o **SQL Editor** do Supabase, cole o conteúdo de `schema/schema.sql` e clique em **Run**.
+## Organizador
 
-5. Inicie o servidor:
+Não tem tela pra cadastrar organizador, então criamos pelo terminal:
 
 ```bash
-node server.js
+node src/criar-organizador.js "Organizador" organizador@unex.edu.br senha123
 ```
 
-(Também dá para usar `npm start`, que roda o mesmo comando.)
+A senha é salva com bcrypt. Quando o organizador faz login a API devolve o token do `.env`, e o front manda ele no header `x-organizador-token`. As rotas do organizador sem esse header dão 401.
 
-6. Acesse a interface em `http://localhost:3000`. Para conferir a conexão com o banco, abra `http://localhost:3000/health`.
+O token é o mesmo pra todo organizador. Sabemos que num sistema real o certo seria um token por login (JWT), mas deixamos assim pra simplificar.
 
-## Telas da interface
+## Banco
 
-| Tela | O que faz | Rotas usadas |
-| :--- | :--- | :--- |
-| Programação (aluno) | Mostra os próximos eventos com "X de Y vagas restantes". Evento lotado aparece como "Esgotado" | `GET /api/eventos?data=futuros` |
-| Inscrição (aluno) | Formulário com nome, e-mail e curso. Mostra em vermelho os erros da API (lotado, encerrado, já inscrito) | `POST /api/participantes`, `POST /api/inscricoes` |
-| Check-in (organizador) | Lista de presença do evento, com botões Check-in e Desfazer | `GET /api/eventos/:id/inscritos`, `PATCH /api/inscricoes/:id/checkin` |
-| Gerenciar eventos (organizador) | Formulário para cadastrar e editar, lista com Editar e Excluir | `GET`, `POST`, `PUT` e `DELETE` de `/api/eventos` |
-| Gerenciar inscrições (organizador) | Inscritos do evento, com Editar participante, Cancelar inscrição e Excluir participante | `PUT` e `DELETE` de `/api/participantes/:id`, `DELETE /api/inscricoes/:id` |
+Tabelas: `eventos`, `participantes`, `inscricoes` e `organizadores`. Os campos estão no `schema/schema.sql`.
 
-O CSS é *mobile-first*: os estilos base são para celular (uma coluna, botões um embaixo do outro) e um `@media (min-width: 600px)` ajusta o layout para telas maiores.
+A inscrição liga um participante a um evento. Se apagar o evento ou o participante, as inscrições dele são apagadas junto (cascade). O e-mail do participante é único e a mesma pessoa não pode se inscrever duas vezes no mesmo evento.
 
-## Regras de negócio e validações
+## Rotas
 
-| Situação | Status | Mensagem |
-| :--- | :--- | :--- |
-| Inscrição em evento lotado | `409` | Evento lotado: não há mais vagas disponíveis. |
-| Inscrição em evento que já aconteceu | `409` | Não é possível realizar inscrição em evento já encerrado. |
-| Mesmo participante duas vezes no mesmo evento | `409` | Participante já está inscrito neste evento. |
-| Cadastro com e-mail que já existe | `409` | Já existe um participante com este e-mail. |
-| Editar evento com menos vagas do que inscritos | `409` | O evento já tem X inscritos. O número de vagas não pode ser menor que isso. |
-| Campo obrigatório faltando | `400` | Campos obrigatórios: ... |
-| Título, local, nome ou curso só com espaços | `400` | ... não podem ficar em branco. |
-| Vagas que não são número inteiro maior ou igual a 0 | `400` | O campo vagas deve ser um número inteiro maior ou igual a 0. |
-| Data inválida | `400` | O campo data deve ser uma data válida. |
-| E-mail sem @ | `400` | O campo email deve ser válido. |
-| ID que não é número | `400` | ID inválido. |
-| ID que não existe | `404` | Evento / Participante / Inscrição não encontrado(a). |
+As que têm * precisam do token do organizador.
 
-As vagas restantes são calculadas pela API (`vagas - número de inscritos`) e devolvidas no campo `vagas_restantes`.
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| POST | /api/login | login do organizador |
+| GET | /health | testa a conexão com o banco |
+| GET | /api/eventos | lista os eventos com as vagas restantes |
+| GET | /api/eventos?data=futuros | só os eventos que ainda vão acontecer |
+| GET | /api/eventos/:id | busca um evento |
+| POST | /api/eventos * | cadastra evento |
+| PUT | /api/eventos/:id * | edita evento |
+| DELETE | /api/eventos/:id * | apaga evento |
+| GET | /api/eventos/:id/inscritos * | inscritos de um evento |
+| GET | /api/participantes | lista participantes |
+| GET | /api/participantes/:id | busca um participante |
+| POST | /api/participantes | cadastra participante |
+| PUT | /api/participantes/:id * | edita participante |
+| DELETE | /api/participantes/:id * | apaga participante |
+| POST | /api/inscricoes | faz a inscrição |
+| PATCH | /api/inscricoes/:id/checkin * | marca ou desmarca presença |
+| DELETE | /api/inscricoes/:id * | cancela inscrição |
 
-## Códigos de status usados
-
-| Código | Quando |
-| :--- | :--- |
-| `200` | Consulta ou atualização feita |
-| `201` | Registro criado (POST) |
-| `204` | Registro excluído (DELETE), sem corpo na resposta |
-| `400` | Dados inválidos no corpo ou no ID |
-| `404` | Registro não encontrado |
-| `409` | Conflito com uma regra de negócio |
-| `401` | Login inválido ou rota do organizador sem o token |
-| `500` | Erro no servidor ou no banco |
-
-## Endpoints
-
-| Método | Rota | Descrição | Exemplo de corpo | Exemplo de resposta |
-| :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/login` | Login do organizador | `{ "email": "organizador@unex.edu.br", "senha": "sua-senha" }` | `200` `{ "token": "..." }` / `401` |
-| `GET` | `/health` | Verifica a conexão com o Supabase | — | `200` `{ "ok": true, "message": "API EventUnex ligada ao Supabase com sucesso" }` |
-| `GET` | `/api/eventos` | Lista todos os eventos com `vagas_restantes` | — | `200` `[{ "id": 1, "titulo": "Semana de Tecnologia da UNEX", "vagas": 100, "vagas_restantes": 94 }]` |
-| `GET` | `/api/eventos?data=futuros` | Lista só os eventos de agora em diante | — | `200` mesmo formato da lista |
-| `GET` | `/api/eventos/:id` | Busca um evento pelo ID | — | `200` `{ "id": 1, "titulo": "...", "vagas_restantes": 94 }` / `404` |
-| `POST` | `/api/eventos` | Cria um evento (organizador) | `{ "titulo": "Workshop de Node.js", "descricao": "APIs REST", "data": "2027-03-10T22:00:00.000Z", "local": "Lab 3", "vagas": 25 }` | `201` evento criado / `400` |
-| `PUT` | `/api/eventos/:id` | Atualiza um evento (todos os campos) (organizador) | mesmo corpo do POST | `200` evento atualizado / `400` / `404` / `409` |
-| `DELETE` | `/api/eventos/:id` | Remove um evento e as inscrições dele (organizador) | — | `204` sem corpo / `404` |
-| `GET` | `/api/eventos/:id/inscritos` | Lista os inscritos de um evento (organizador) | — | `200` `{ "evento": {...}, "total_inscritos": 6, "inscritos": [...] }` / `404` |
-| `GET` | `/api/participantes` | Lista os participantes | — | `200` `[{ "id": 1, "nome": "Ana Souza", "email": "ana.souza@email.com", "curso": "Sistemas de Informação" }]` |
-| `GET` | `/api/participantes/:id` | Busca um participante pelo ID | — | `200` participante / `404` |
-| `POST` | `/api/participantes` | Cadastra um participante | `{ "nome": "Bruno Lima", "email": "bruno.lima@email.com", "curso": "Engenharia de Software" }` | `201` participante criado / `400` / `409` |
-| `PUT` | `/api/participantes/:id` | Atualiza um participante (organizador) | mesmo corpo do POST | `200` participante atualizado / `400` / `404` / `409` |
-| `DELETE` | `/api/participantes/:id` | Remove um participante e as inscrições dele (organizador) | — | `204` sem corpo / `404` |
-| `POST` | `/api/inscricoes` | Inscreve um participante em um evento | `{ "evento_id": 4, "participante_id": 8 }` | `201` inscrição criada / `400` / `404` / `409` |
-| `DELETE` | `/api/inscricoes/:id` | Cancela uma inscrição (organizador) | — | `204` sem corpo / `404` |
-| `PATCH` | `/api/inscricoes/:id/checkin` | Marca ou desmarca a presença (organizador) | `{ "presenca": true }` (opcional) | `200` `{ "id": 29, "presenca": true }` / `404` |
-
-## Exemplos completos
-
-### Eventos
-
-`GET /api/eventos` → `200`
+Exemplo de evento:
 
 ```json
-[
-  {
-    "id": 1,
-    "titulo": "Semana de Tecnologia da UNEX",
-    "descricao": "Palestras sobre IA, nuvem e mercado de TI.",
-    "data": "2026-12-10T22:00:00+00:00",
-    "local": "Auditório Principal",
-    "vagas": 100,
-    "created_at": "2026-11-30T03:53:12.237523+00:00",
-    "vagas_restantes": 94
-  }
-]
+{ "titulo": "Workshop de Node.js", "descricao": "APIs REST", "data": "2027-03-10T22:00:00.000Z", "local": "Lab 3", "vagas": 25 }
 ```
 
-`POST /api/eventos`
-
-Corpo:
-
-```json
-{
-  "titulo": "Workshop de Node.js",
-  "descricao": "APIs REST na prática.",
-  "data": "2027-03-10T22:00:00.000Z",
-  "local": "Laboratório 3",
-  "vagas": 25
-}
-```
-
-Resposta `201`:
-
-```json
-{
-  "id": 7,
-  "titulo": "Workshop de Node.js",
-  "descricao": "APIs REST na prática.",
-  "data": "2027-03-10T22:00:00+00:00",
-  "local": "Laboratório 3",
-  "vagas": 25,
-  "created_at": "2026-11-30T04:45:00.000000+00:00",
-  "vagas_restantes": 25
-}
-```
-
-Resposta `400` (faltando campo):
-
-```json
-{ "error": "Campos obrigatórios: titulo, data, local e vagas." }
-```
-
-Resposta `400` (título ou local só com espaços):
-
-```json
-{ "error": "Título e local não podem ficar em branco." }
-```
-
-`PUT /api/eventos/7`: mesmo corpo do POST. Resposta `200` com o evento atualizado.
-
-Resposta `409` (vagas menores que o número de inscritos):
-
-```json
-{ "error": "O evento já tem 6 inscritos. O número de vagas não pode ser menor que isso." }
-```
-
-`GET /api/eventos/999` → `404`
-
-```json
-{ "error": "Evento não encontrado." }
-```
-
-`DELETE /api/eventos/7` → `204` (sem corpo)
-
-`GET /api/eventos/1/inscritos` → `200`
-
-```json
-{
-  "evento": {
-    "id": 1,
-    "titulo": "Semana de Tecnologia da UNEX",
-    "data": "2026-12-10T22:00:00+00:00",
-    "local": "Auditório Principal",
-    "vagas": 100,
-    "vagas_restantes": 94
-  },
-  "total_inscritos": 6,
-  "inscritos": [
-    {
-      "id": 1,
-      "data_inscricao": "2026-11-30T03:53:12.237523+00:00",
-      "presenca": false,
-      "participantes": {
-        "id": 4,
-        "nome": "Diego Santos",
-        "email": "diego.santos@email.com",
-        "curso": "Sistemas de Informação"
-      }
-    }
-  ]
-}
-```
-
-### Participantes
-
-`POST /api/participantes`
-
-Corpo:
+Exemplo de participante:
 
 ```json
 { "nome": "Bruno Lima", "email": "bruno.lima@email.com", "curso": "Engenharia de Software" }
 ```
 
-Resposta `201`:
-
-```json
-{
-  "id": 2,
-  "nome": "Bruno Lima",
-  "email": "bruno.lima@email.com",
-  "curso": "Engenharia de Software",
-  "created_at": "2026-11-30T03:53:12.237523+00:00"
-}
-```
-
-Resposta `400` (e-mail sem @):
-
-```json
-{ "error": "O campo email deve ser válido." }
-```
-
-Resposta `400` (nome ou curso só com espaços):
-
-```json
-{ "error": "Nome e curso não podem ficar em branco." }
-```
-
-Resposta `409` (e-mail já cadastrado):
-
-```json
-{ "error": "Já existe um participante com este e-mail." }
-```
-
-`PUT /api/participantes/2`: mesmo corpo do POST. Resposta `200` com o participante atualizado.
-
-`GET /api/participantes/999` → `404`
-
-```json
-{ "error": "Participante não encontrado." }
-```
-
-`DELETE /api/participantes/2` → `204` (sem corpo)
-
-### Inscrições
-
-`POST /api/inscricoes`
-
-Corpo:
+Exemplo de inscrição:
 
 ```json
 { "evento_id": 4, "participante_id": 8 }
 ```
 
-Resposta `201`:
+No check-in, mandar sem corpo marca presença e `{ "presenca": false }` desmarca.
 
-```json
-{
-  "id": 29,
-  "evento_id": 4,
-  "participante_id": 8,
-  "data_inscricao": "2026-11-30T04:24:10.000000+00:00",
-  "presenca": false
-}
-```
+## Validações
 
-Respostas `409` (regras de negócio):
+- evento lotado, evento que já passou, inscrição repetida ou e-mail já cadastrado: 409
+- não dá pra editar um evento deixando menos vagas do que inscritos: 409
+- campo obrigatório vazio, vagas negativas ou quebradas, data inválida, e-mail sem @ ou id que não é número: 400
+- id que não existe: 404
+- erro no banco: 500
 
-```json
-{ "error": "Evento lotado: não há mais vagas disponíveis." }
-```
-
-```json
-{ "error": "Não é possível realizar inscrição em evento já encerrado." }
-```
-
-```json
-{ "error": "Participante já está inscrito neste evento." }
-```
-
-Resposta `404` (evento ou participante inexistente):
-
-```json
-{ "error": "Evento não encontrado." }
-```
-
-`PATCH /api/inscricoes/29/checkin`
-
-Corpo (opcional; sem corpo marca a presença):
-
-```json
-{ "presenca": true }
-```
-
-Resposta `200`:
-
-```json
-{
-  "id": 29,
-  "evento_id": 4,
-  "participante_id": 8,
-  "data_inscricao": "2026-11-30T04:24:10.000000+00:00",
-  "presenca": true
-}
-```
-
-`DELETE /api/inscricoes/29` → `204` (sem corpo)
-
-`DELETE /api/inscricoes/999` → `404`
-
-```json
-{ "error": "Inscrição não encontrada." }
-```
+As mensagens de erro vêm em `{ "error": "..." }`.

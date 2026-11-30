@@ -1,3 +1,4 @@
+// Cadastrar é livre (o aluno se cadastra na inscrição); editar e excluir só o organizador
 const express = require('express');
 const supabase = require('../supabase');
 const exigirOrganizador = require('../auth');
@@ -5,7 +6,7 @@ const { lerId, validarParticipante, montarParticipante } = require('../validacoe
 
 const router = express.Router();
 
-// Listar participantes
+// O front usa para achar alguém pelo e-mail
 router.get('/', async (req, res) => {
   const { data, error } = await supabase
     .from('participantes')
@@ -17,7 +18,6 @@ router.get('/', async (req, res) => {
   return res.status(200).json(data);
 });
 
-// Buscar participante por id
 router.get('/:id', async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
@@ -26,7 +26,7 @@ router.get('/:id', async (req, res) => {
     .from('participantes')
     .select('*')
     .eq('id', id)
-    .maybeSingle(); // devolve o participante ou null (sem erro) quando o id não existe
+    .maybeSingle();
 
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: 'Participante não encontrado.' });
@@ -34,7 +34,6 @@ router.get('/:id', async (req, res) => {
   return res.status(200).json(data);
 });
 
-// Criar participante
 router.post('/', async (req, res) => {
   const erroValidacao = validarParticipante(req.body);
   if (erroValidacao) return res.status(400).json({ error: erroValidacao });
@@ -46,7 +45,7 @@ router.post('/', async (req, res) => {
     .single();
 
   if (error) {
-    // 23505 é o código do PostgreSQL para "valor repetido": o e-mail é unique no banco
+    // 23505: e-mail repetido (unique no banco)
     if (error.code === '23505') {
       return res.status(409).json({ error: 'Já existe um participante com este e-mail.' });
     }
@@ -56,7 +55,6 @@ router.post('/', async (req, res) => {
   return res.status(201).json(data);
 });
 
-// Atualizar participante por id
 router.put('/:id', exigirOrganizador, async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
@@ -83,7 +81,7 @@ router.put('/:id', exigirOrganizador, async (req, res) => {
   return res.status(200).json(data);
 });
 
-// Apagar participante por id
+// As inscrições dele somem junto (cascade)
 router.delete('/:id', exigirOrganizador, async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
@@ -98,7 +96,6 @@ router.delete('/:id', exigirOrganizador, async (req, res) => {
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: 'Participante não encontrado.' });
 
-  // 204 = deu certo e não há nada para devolver no corpo
   return res.status(204).send();
 });
 
