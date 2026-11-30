@@ -1,3 +1,4 @@
+// Listar e buscar são livres; o resto só com o token do organizador
 const express = require('express');
 const supabase = require('../supabase');
 const exigirOrganizador = require('../auth');
@@ -6,14 +7,14 @@ const { contarInscritos, contarInscritosPorEvento } = require('../consultas');
 
 const router = express.Router();
 
-// Listar eventos
+// Já devolve as vagas que sobram
 router.get('/', async (req, res) => {
   let query = supabase
     .from('eventos')
     .select('*')
     .order('id', { ascending: true });
 
-  // ?data=futuros: gte = "maior ou igual", então só vêm eventos de agora em diante
+  // ?data=futuros: só eventos de agora em diante
   if (req.query.data === 'futuros') {
     query = query.gte('data', new Date().toISOString());
   }
@@ -24,7 +25,7 @@ router.get('/', async (req, res) => {
   const { contagem, error: erroContagem } = await contarInscritosPorEvento();
   if (erroContagem) return res.status(500).json({ error: erroContagem.message });
 
-  // Vagas restantes = vagas do evento - inscritos. Math.max evita número negativo
+  // Math.max pra não mostrar vaga negativa
   const resultado = eventos.map((evento) => {
     const totalInscritos = contagem[evento.id] || 0;
     return {
@@ -36,7 +37,6 @@ router.get('/', async (req, res) => {
   return res.status(200).json(resultado);
 });
 
-// Listar inscritos de um evento específico
 router.get('/:id/inscritos', exigirOrganizador, async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
@@ -45,13 +45,14 @@ router.get('/:id/inscritos', exigirOrganizador, async (req, res) => {
     .from('eventos')
     .select('id, titulo, data, local, vagas')
     .eq('id', id)
-    .maybeSingle(); // devolve o registro ou null (sem erro) quando o id não existe, por isso dá para responder 404
+    .maybeSingle(); // null quando o id não existe, por isso o 404
 
   if (erroEvento) return res.status(500).json({ error: erroEvento.message });
   if (!evento) return res.status(404).json({ error: 'Evento não encontrado.' });
 
   const { data: inscritos, error: erroInscritos } = await supabase
     .from('inscricoes')
+    // Traz junto os dados do participante de cada inscrição
     .select(`
       id,
       data_inscricao,
@@ -74,7 +75,6 @@ router.get('/:id/inscritos', exigirOrganizador, async (req, res) => {
   });
 });
 
-// Buscar evento por ID
 router.get('/:id', async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
@@ -97,7 +97,6 @@ router.get('/:id', async (req, res) => {
   });
 });
 
-// Criar evento
 router.post('/', exigirOrganizador, async (req, res) => {
   const erroValidacao = validarEvento(req.body);
   if (erroValidacao) return res.status(400).json({ error: erroValidacao });
@@ -112,7 +111,6 @@ router.post('/', exigirOrganizador, async (req, res) => {
   return res.status(201).json({ ...data, vagas_restantes: data.vagas });
 });
 
-// Atualizar evento
 router.put('/:id', exigirOrganizador, async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
@@ -148,11 +146,12 @@ router.put('/:id', exigirOrganizador, async (req, res) => {
   });
 });
 
-// Remover evento
+// As inscrições somem junto pelo cascade
 router.delete('/:id', exigirOrganizador, async (req, res) => {
   const id = lerId(req);
   if (id === null) return res.status(400).json({ error: 'ID inválido.' });
 
+  // O select devolve o que foi apagado. Se não vier nada, é porque o id não existia
   const { data, error } = await supabase
     .from('eventos')
     .delete()
@@ -163,7 +162,6 @@ router.delete('/:id', exigirOrganizador, async (req, res) => {
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: 'Evento não encontrado.' });
 
-  // 204 = deu certo e não há nada para devolver no corpo
   return res.status(204).send();
 });
 

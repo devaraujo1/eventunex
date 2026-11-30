@@ -1,5 +1,4 @@
-// Cadastra um organizador pelo terminal, com a senha salva como hash bcrypt.
-// Não existe rota nem tela para isso: só quem tem acesso ao projeto e ao .env consegue rodar.
+// Cadastra um organizador pelo terminal (não tem tela para isso)
 // Uso: node src/criar-organizador.js "Nome do Organizador" email@unex.edu.br senha
 const bcrypt = require('bcryptjs');
 const supabase = require('./supabase');
@@ -12,7 +11,6 @@ async function criarOrganizador() {
     return;
   }
 
-  // O 10 é o "custo" do hash: quanto maior, mais demorado de quebrar
   const senhaHash = bcrypt.hashSync(senha, 10);
 
   const { error } = await supabase

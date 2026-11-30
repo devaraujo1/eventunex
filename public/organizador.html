@@ -11,6 +11,7 @@
   <header>
     <h1>EventUnex</h1>
     <p>Área do organizador</p>
+    <!-- O menu começa escondido e só aparece depois do login (função entrar() no organizador.js) -->
     <nav id="menu-organizador" class="escondido">
       <button type="button" class="aba" onclick="abrirCheckin()">Check-in</button>
       <button type="button" class="aba" onclick="abrirEventos()">Gerenciar eventos</button>
@@ -20,7 +21,6 @@
   </header>
 
   <main>
-    <!-- Login do organizador -->
     <section id="tela-login" class="escondido">
       <h2>Entrar</h2>
       <form id="form-login">
@@ -38,7 +38,6 @@
       </form>
     </section>
 
-    <!-- Organizador: check-in (lista de presença) -->
     <section id="tela-checkin" class="escondido">
       <h2>Lista de presença</h2>
       <label>Evento
@@ -48,7 +47,6 @@
       <div id="lista-inscritos"></div>
     </section>
 
-    <!-- Organizador: gerenciar eventos -->
     <section id="tela-eventos" class="escondido">
       <h2 id="titulo-form-evento">Novo evento</h2>
 
@@ -83,7 +81,6 @@
       <div id="lista-gerenciar-eventos"></div>
     </section>
 
-    <!-- Organizador: gerenciar inscrições -->
     <section id="tela-gerenciar-inscricoes" class="escondido">
       <h2>Inscrições do evento</h2>
       <label>Evento
@@ -115,8 +112,7 @@
     </section>
   </main>
 
-  <!-- A ordem importa: comum.js primeiro (funções usadas por todos) e
-       organizador.js por último (é ele que começa a página) -->
+  <!-- comum.js primeiro e organizador.js por último (é ele que começa a página) -->
   <script src="comum.js"></script>
   <script src="checkin.js"></script>
   <script src="gerenciar-eventos.js"></script>

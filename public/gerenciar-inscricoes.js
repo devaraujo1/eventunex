@@ -1,5 +1,4 @@
-// Organizador: inscritos de um evento, com editar participante, cancelar inscrição
-// e excluir participante. A variável participanteEmEdicao fica no organizador.js
+// Inscritos de um evento: editar participante, cancelar inscrição e excluir participante
 
 async function abrirGerenciarInscricoes() {
   mostrarTela("tela-gerenciar-inscricoes");
@@ -54,9 +53,8 @@ function fecharFormParticipante() {
   document.getElementById("form-participante").classList.add("escondido");
 }
 
-// Aqui só registra o evento de envio; o código de dentro roda quando o usuário clica em salvar
 document.getElementById("form-participante").addEventListener("submit", async function (envio) {
-  envio.preventDefault(); // impede a página de recarregar
+  envio.preventDefault();
 
   const participante = {
     nome: document.getElementById("participante-nome").value.trim(),
@@ -75,6 +73,7 @@ document.getElementById("form-participante").addEventListener("submit", async fu
   mostrarInscricoesDoEvento();
 });
 
+// Remove só a inscrição neste evento; o participante continua cadastrado
 async function cancelarInscricao(inscricaoId, nome) {
   if (!confirm("Cancelar a inscrição de " + nome + "?")) return;
 
@@ -87,8 +86,7 @@ async function cancelarInscricao(inscricaoId, nome) {
   mostrarInscricoesDoEvento();
 }
 
-// Apaga o participante do sistema. Pelo cascade do banco, as inscrições dele
-// em todos os eventos também somem
+// Pelo cascade, apagar o participante apaga as inscrições dele também
 async function excluirParticipante(participante) {
   if (!confirm("Excluir " + participante.nome + "? As inscrições dele em todos os eventos também serão apagadas.")) return;
 

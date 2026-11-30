@@ -1,4 +1,3 @@
-// Funções que conferem os dados que chegam nas rotas (URL e corpo da requisição)
 
 // Converte o :id da URL para número. Devolve null se não for um número inteiro
 function lerId(req) {
@@ -9,14 +8,13 @@ function lerId(req) {
   return null;
 }
 
-// Confere os campos do evento. Devolve a mensagem de erro ou null se estiver tudo certo
-// (usada no POST e no PUT de eventos)
+// Devolve a mensagem de erro ou null
 function validarEvento(body) {
   const { titulo, data, local, vagas } = body;
+  // vagas pode ser 0, por isso não dá pra usar !vagas
   if (!titulo || !data || !local || vagas === undefined || vagas === null) {
     return 'Campos obrigatórios: titulo, data, local e vagas.';
   }
-  // trim() tira os espaços: um título só com espaços conta como vazio
   if (String(titulo).trim() === '' || String(local).trim() === '') {
     return 'Título e local não podem ficar em branco.';
   }
@@ -31,8 +29,7 @@ function validarEvento(body) {
   return null;
 }
 
-// Monta o objeto do evento que vai para o banco (usado no POST e no PUT).
-// A descrição é opcional: se não vier, grava null
+// Sem descrição, grava null
 function montarEvento(body) {
   let descricao = null;
   if (body.descricao) {
@@ -48,8 +45,6 @@ function montarEvento(body) {
   };
 }
 
-// Confere nome, e-mail e curso. Devolve a mensagem de erro ou null se estiver tudo certo
-// (usada no POST e no PUT de participantes)
 function validarParticipante(body) {
   const { nome, email, curso } = body;
 
@@ -57,12 +52,12 @@ function validarParticipante(body) {
     return 'Campos obrigatórios: nome, email e curso.';
   }
 
-  // trim() tira os espaços: um nome só com espaços conta como vazio
   if (String(nome).trim() === '' || String(curso).trim() === '') {
     return 'Nome e curso não podem ficar em branco.';
   }
 
   const emailLimpo = String(email).trim();
+  // Aqui só confere o @, o front já faz uma checagem melhor
   if (!emailLimpo.includes('@')) {
     return 'O campo email deve ser válido.';
   }
@@ -70,7 +65,7 @@ function validarParticipante(body) {
   return null;
 }
 
-// Monta o objeto do participante que vai para o banco. O e-mail é salvo em minúsculas
+// E-mail em minúsculas pra não duplicar cadastro
 function montarParticipante(body) {
   return {
     nome: String(body.nome).trim(),

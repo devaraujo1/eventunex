@@ -1,7 +1,6 @@
-// Consultas ao banco usadas em mais de uma rota
 const supabase = require('./supabase');
 
-// Quantas inscrições um evento tem. head: true = só conta, não traz as linhas
+// head: true só conta, não traz as linhas
 async function contarInscritos(eventoId) {
   const { count, error } = await supabase
     .from('inscricoes')
@@ -11,8 +10,7 @@ async function contarInscritos(eventoId) {
   return { count, error };
 }
 
-// Conta as inscrições de todos os eventos de uma vez. Devolve um objeto no formato
-// { idDoEvento: quantidade }, por exemplo { 1: 4, 2: 3 }
+// Devolve { id do evento: inscritos }, tipo { 1: 4, 2: 3 }
 async function contarInscritosPorEvento() {
   const { data, error } = await supabase
     .from('inscricoes')
@@ -24,7 +22,6 @@ async function contarInscritosPorEvento() {
 
   const contagem = {};
   for (const inscricao of data) {
-    // Se o evento ainda não tem contador, começa do 0; depois soma 1
     if (contagem[inscricao.evento_id] === undefined) {
       contagem[inscricao.evento_id] = 0;
     }

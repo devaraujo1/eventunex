@@ -1,5 +1,4 @@
-// Organizador: cadastrar, editar e excluir eventos.
-// A variável eventoEmEdicao fica no organizador.js e só é usada dentro das funções
+// Cadastrar, editar e excluir eventos (eventoEmEdicao fica no organizador.js)
 
 async function abrirEventos() {
   mostrarTela("tela-eventos");
@@ -30,15 +29,13 @@ async function listarEventosParaGerenciar() {
   }
 }
 
-// O input datetime-local usa o formato "2026-12-10T19:00" no horário local,
-// então desconto o fuso antes de cortar a data ISO
+// O datetime-local usa horário local, então desconta o fuso antes de cortar a data
 function paraInputData(dataIso) {
   const data = new Date(dataIso);
   data.setMinutes(data.getMinutes() - data.getTimezoneOffset());
   return data.toISOString().slice(0, 16);
 }
 
-// Coloca os dados do evento no formulário para editar
 function editarEvento(evento) {
   eventoEmEdicao = evento.id;
   document.getElementById("titulo-form-evento").textContent = "Editar evento";
@@ -58,13 +55,10 @@ function limparFormEvento() {
   document.getElementById("erro-evento").textContent = "";
 }
 
-// Mesmo formulário para cadastrar (POST) e editar (PUT).
-// Aqui só registra o evento de envio; o código de dentro roda quando o usuário clica em salvar
 document.getElementById("form-evento").addEventListener("submit", async function (envio) {
-  envio.preventDefault(); // impede a página de recarregar
+  envio.preventDefault();
 
-  // Converte o horário local digitado para ISO, para o banco guardar com fuso.
-  // Se o campo estiver vazio, manda vazio e a API responde 400
+  // Converte para ISO para o banco guardar com fuso
   let data = "";
   const dataDigitada = document.getElementById("evento-data").value;
   if (dataDigitada !== "") {
@@ -79,6 +73,7 @@ document.getElementById("form-evento").addEventListener("submit", async function
     vagas: document.getElementById("evento-vagas").value,
   };
 
+  // Se tem evento em edição é PUT, se não é um cadastro novo (POST)
   let resultado;
   if (eventoEmEdicao) {
     resultado = await chamarApi("PUT", "/eventos/" + eventoEmEdicao, evento);
