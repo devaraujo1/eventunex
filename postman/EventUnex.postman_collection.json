@@ -20,6 +20,10 @@
     {
       "key": "inscricaoId",
       "value": ""
+    },
+    {
+      "key": "organizadorToken",
+      "value": ""
     }
   ],
   "item": [
@@ -54,6 +58,47 @@
               ]
             },
             "description": "Confere se a API consegue consultar o banco."
+          }
+        },
+        {
+          "name": "Login do organizador (guarda o token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set(\"organizadorToken\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"organizador@unex.edu.br\",\n  \"senha\": \"troque-a-senha\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "description": "Use o e-mail e a senha cadastrados na tabela organizadores. As rotas protegidas usam o token salvo aqui."
           }
         }
       ]
@@ -153,6 +198,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
               }
             ],
             "url": {
@@ -230,6 +279,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
               }
             ],
             "url": {
@@ -272,7 +325,12 @@
           ],
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/eventos/1/inscritos",
               "host": [
@@ -425,6 +483,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
               }
             ],
             "url": {
@@ -520,7 +582,12 @@
           ],
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/inscritos",
               "host": [
@@ -553,7 +620,12 @@
           ],
           "request": {
             "method": "PATCH",
-            "header": [],
+            "header": [
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/inscricoes/{{inscricaoId}}/checkin",
               "host": [
@@ -590,6 +662,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
               }
             ],
             "url": {
@@ -642,6 +718,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
               }
             ],
             "url": {
@@ -687,6 +767,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
               }
             ],
             "url": {
@@ -989,6 +1073,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
               }
             ],
             "url": {
@@ -1036,7 +1124,12 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/inscricoes/{{inscricaoId}}",
               "host": [
@@ -1068,7 +1161,12 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/participantes/{{participanteId}}",
               "host": [
@@ -1100,7 +1198,12 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/eventos/{{eventoId}}",
               "host": [
@@ -1132,7 +1235,12 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "x-organizador-token",
+                "value": "{{organizadorToken}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/eventos/{{eventoId}}",
               "host": [

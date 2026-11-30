@@ -22,23 +22,35 @@ Disciplina: Desenvolvimento de API's — Professor: Ramon da Paixão Muricy — 
 - Node.js e Express.js (servidor e rotas)
 - Supabase (PostgreSQL em produção) com a biblioteca `@supabase/supabase-js`
 - dotenv (variáveis de ambiente)
+- bcryptjs (hash da senha do organizador)
 - HTML, CSS e JavaScript puro no front-end (`fetch` e DOM)
 
 ## Estrutura de pastas
 
 ```
 OAT-2B/
-├── server.js              # inicia o Express, monta as rotas e serve a pasta public
+├── server.js              # inicia o Express, monta as rotas, /health e serve a pasta public
 ├── src/
 │   ├── supabase.js        # conexão com o Supabase usando o .env
+│   ├── auth.js            # confere o token do organizador nas rotas protegidas
+│   ├── validacoes.js      # lerId e validação/montagem de eventos e participantes
+│   ├── consultas.js       # contagem de inscritos (usada em mais de uma rota)
+│   ├── criar-organizador.js # cadastra organizador pelo terminal (senha em hash)
 │   └── routes/
 │       ├── eventos.js       # CRUD de eventos, filtro ?data=futuros e lista de inscritos
 │       ├── participantes.js # CRUD de participantes
-│       └── inscricoes.js    # inscrição, cancelamento e check-in
+│       ├── inscricoes.js    # inscrição, cancelamento e check-in
+│       └── login.js         # login do organizador (única rota do organizador sem token)
 ├── public/
-│   ├── index.html         # telas do aluno e do organizador
-│   ├── style.css          # estilos mobile-first
-│   └── script.js          # chamadas à API e montagem das telas
+│   ├── index.html             # página do aluno (programação e inscrição)
+│   ├── organizador.html       # página do organizador (login e telas de gestão)
+│   ├── style.css              # estilos mobile-first
+│   ├── comum.js               # funções usadas nas duas páginas, incluindo o chamarApi
+│   ├── aluno.js               # vitrine, formulário de inscrição e confirmação
+│   ├── checkin.js             # lista de presença (Check-in e Desfazer)
+│   ├── gerenciar-eventos.js   # cadastrar, editar e excluir eventos
+│   ├── gerenciar-inscricoes.js # editar participante, cancelar inscrição, excluir participante
+│   └── organizador.js         # login, sair e início da página do organizador
 ├── schema/
 │   └── schema.sql         # criação das tabelas no Supabase
 ├── .env.example           # variáveis necessárias (sem valores)
@@ -47,15 +59,18 @@ OAT-2B/
 └── README.md
 ```
 
+Os arquivos JavaScript do front não usam `import`: o navegador roda cada `<script>` na ordem em que aparece no HTML, e todos dividem as mesmas funções. Por isso o `comum.js` vem primeiro (os outros usam as funções dele) e, no `organizador.html`, o `organizador.js` vem por último (é ele que começa a página).
+
 ## Banco de dados
 
-O banco é um PostgreSQL hospedado no Supabase. São três tabelas relacionadas: uma inscrição liga um participante a um evento.
+O banco é um PostgreSQL hospedado no Supabase. São três tabelas relacionadas (uma inscrição liga um participante a um evento) e a tabela `organizadores`, usada só no login.
 
 | Tabela | Campos |
 | :--- | :--- |
 | `eventos` | `id`, `titulo`, `descricao`, `data`, `local`, `vagas`, `created_at` |
 | `participantes` | `id`, `nome`, `email` (único), `curso`, `created_at` |
 | `inscricoes` | `id`, `evento_id`, `participante_id`, `data_inscricao`, `presenca` |
+| `organizadores` | `id`, `nome`, `email` (único), `senha`, `created_at` |
 
 O SQL que cria as tabelas está no arquivo [`schema/schema.sql`](schema/schema.sql). Para usar em um projeto novo do Supabase, abra o **SQL Editor**, cole o conteúdo do arquivo e clique em **Run**.
 
@@ -72,6 +87,28 @@ As chaves do banco não ficam no código. Elas são lidas do arquivo `.env`, que
 | `PORT` | Porta do servidor (padrão 3000) |
 | `SUPABASE_URL` | Endereço do projeto no Supabase (Project Settings > API) |
 | `SUPABASE_KEY` | Chave pública (anon/publishable) do projeto |
+| `ORGANIZADOR_TOKEN` | Texto secreto que libera as rotas do organizador (invente um valor) |
+
+## Login do organizador
+
+O aluno usa `http://localhost:3000` sem login. O organizador entra em `http://localhost:3000/organizador.html`.
+
+1. Cadastre um organizador. Não existe tela nem rota para isso: o cadastro fica só no back-end, de um destes jeitos:
+   - pelo terminal, na pasta do projeto:
+     ```bash
+     node src/criar-organizador.js "Organizador" organizador@unex.edu.br sua-senha
+     ```
+   - ou direto no Supabase (SQL Editor):
+     ```sql
+     create extension if not exists pgcrypto with schema extensions;
+     insert into organizadores (nome, email, senha)
+     values ('Organizador', 'organizador@unex.edu.br', extensions.crypt('sua-senha', extensions.gen_salt('bf')));
+     ```
+2. O login (`POST /api/login`) busca o organizador pelo e-mail, confere a senha com `bcrypt.compare` e devolve o `ORGANIZADOR_TOKEN`.
+3. O front guarda o token no `localStorage` e manda no header `x-organizador-token` em toda chamada do organizador.
+4. As rotas marcadas com **(organizador)** na tabela de endpoints respondem `401` sem esse header.
+
+A senha é guardada como hash bcrypt: nem quem abre o banco consegue ver a senha. Simplificação do trabalho: o token é o mesmo para todo organizador (num sistema real cada login geraria um token próprio, por exemplo JWT).
 
 ## Como instalar e executar
 
@@ -83,7 +120,7 @@ As chaves do banco não ficam no código. Elas são lidas do arquivo `.env`, que
 npm install
 ```
 
-3. Crie o arquivo `.env` a partir do `.env.example` e preencha `SUPABASE_URL` e `SUPABASE_KEY`:
+3. Crie o arquivo `.env` a partir do `.env.example` e preencha `SUPABASE_URL`, `SUPABASE_KEY` e `ORGANIZADOR_TOKEN`:
 
 ```bash
 copy .env.example .env
@@ -98,6 +135,8 @@ copy .env.example .env
 ```bash
 node server.js
 ```
+
+(Também dá para usar `npm start`, que roda o mesmo comando.)
 
 6. Acesse a interface em `http://localhost:3000`. Para conferir a conexão com o banco, abra `http://localhost:3000/health`.
 
@@ -142,28 +181,30 @@ As vagas restantes são calculadas pela API (`vagas - número de inscritos`) e d
 | `400` | Dados inválidos no corpo ou no ID |
 | `404` | Registro não encontrado |
 | `409` | Conflito com uma regra de negócio |
+| `401` | Login inválido ou rota do organizador sem o token |
 | `500` | Erro no servidor ou no banco |
 
 ## Endpoints
 
 | Método | Rota | Descrição | Exemplo de corpo | Exemplo de resposta |
 | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/login` | Login do organizador | `{ "email": "organizador@unex.edu.br", "senha": "sua-senha" }` | `200` `{ "token": "..." }` / `401` |
 | `GET` | `/health` | Verifica a conexão com o Supabase | — | `200` `{ "ok": true, "message": "API EventUnex ligada ao Supabase com sucesso" }` |
 | `GET` | `/api/eventos` | Lista todos os eventos com `vagas_restantes` | — | `200` `[{ "id": 1, "titulo": "Semana de Tecnologia da UNEX", "vagas": 100, "vagas_restantes": 94 }]` |
 | `GET` | `/api/eventos?data=futuros` | Lista só os eventos de agora em diante | — | `200` mesmo formato da lista |
 | `GET` | `/api/eventos/:id` | Busca um evento pelo ID | — | `200` `{ "id": 1, "titulo": "...", "vagas_restantes": 94 }` / `404` |
-| `POST` | `/api/eventos` | Cria um evento | `{ "titulo": "Workshop de Node.js", "descricao": "APIs REST", "data": "2027-03-10T22:00:00.000Z", "local": "Lab 3", "vagas": 25 }` | `201` evento criado / `400` |
-| `PUT` | `/api/eventos/:id` | Atualiza um evento (todos os campos) | mesmo corpo do POST | `200` evento atualizado / `400` / `404` / `409` |
-| `DELETE` | `/api/eventos/:id` | Remove um evento e as inscrições dele | — | `204` sem corpo / `404` |
-| `GET` | `/api/eventos/:id/inscritos` | Lista os inscritos de um evento | — | `200` `{ "evento": {...}, "total_inscritos": 6, "inscritos": [...] }` / `404` |
+| `POST` | `/api/eventos` | Cria um evento (organizador) | `{ "titulo": "Workshop de Node.js", "descricao": "APIs REST", "data": "2027-03-10T22:00:00.000Z", "local": "Lab 3", "vagas": 25 }` | `201` evento criado / `400` |
+| `PUT` | `/api/eventos/:id` | Atualiza um evento (todos os campos) (organizador) | mesmo corpo do POST | `200` evento atualizado / `400` / `404` / `409` |
+| `DELETE` | `/api/eventos/:id` | Remove um evento e as inscrições dele (organizador) | — | `204` sem corpo / `404` |
+| `GET` | `/api/eventos/:id/inscritos` | Lista os inscritos de um evento (organizador) | — | `200` `{ "evento": {...}, "total_inscritos": 6, "inscritos": [...] }` / `404` |
 | `GET` | `/api/participantes` | Lista os participantes | — | `200` `[{ "id": 1, "nome": "Ana Souza", "email": "ana.souza@email.com", "curso": "Sistemas de Informação" }]` |
 | `GET` | `/api/participantes/:id` | Busca um participante pelo ID | — | `200` participante / `404` |
 | `POST` | `/api/participantes` | Cadastra um participante | `{ "nome": "Bruno Lima", "email": "bruno.lima@email.com", "curso": "Engenharia de Software" }` | `201` participante criado / `400` / `409` |
-| `PUT` | `/api/participantes/:id` | Atualiza um participante | mesmo corpo do POST | `200` participante atualizado / `400` / `404` / `409` |
-| `DELETE` | `/api/participantes/:id` | Remove um participante e as inscrições dele | — | `204` sem corpo / `404` |
+| `PUT` | `/api/participantes/:id` | Atualiza um participante (organizador) | mesmo corpo do POST | `200` participante atualizado / `400` / `404` / `409` |
+| `DELETE` | `/api/participantes/:id` | Remove um participante e as inscrições dele (organizador) | — | `204` sem corpo / `404` |
 | `POST` | `/api/inscricoes` | Inscreve um participante em um evento | `{ "evento_id": 4, "participante_id": 8 }` | `201` inscrição criada / `400` / `404` / `409` |
-| `DELETE` | `/api/inscricoes/:id` | Cancela uma inscrição | — | `204` sem corpo / `404` |
-| `PATCH` | `/api/inscricoes/:id/checkin` | Marca ou desmarca a presença | `{ "presenca": true }` (opcional) | `200` `{ "id": 29, "presenca": true }` / `404` |
+| `DELETE` | `/api/inscricoes/:id` | Cancela uma inscrição (organizador) | — | `204` sem corpo / `404` |
+| `PATCH` | `/api/inscricoes/:id/checkin` | Marca ou desmarca a presença (organizador) | `{ "presenca": true }` (opcional) | `200` `{ "id": 29, "presenca": true }` / `404` |
 
 ## Exemplos completos
 

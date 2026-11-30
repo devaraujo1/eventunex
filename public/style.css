@@ -112,19 +112,6 @@ main {
   background: #a93226;
 }
 
-/* Menu da área do organizador */
-.sub-menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.sub-menu .aba {
-  margin: 0;
-  border: 1px solid #2b5cff;
-}
-
 /* Formulário */
 form {
   background: white;

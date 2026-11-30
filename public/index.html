@@ -13,18 +13,10 @@
     <p>Palestras, minicursos, workshops e semanas acadêmicas.</p>
     <nav>
       <button type="button" class="aba" onclick="abrirInscricoes()">Inscrições</button>
-      <button type="button" class="aba" onclick="abrirCheckin()">Organizador</button>
     </nav>
   </header>
 
   <main>
-    <!-- Menu da área do organizador -->
-    <nav id="menu-organizador" class="sub-menu escondido">
-      <button type="button" class="aba" onclick="abrirCheckin()">Check-in</button>
-      <button type="button" class="aba" onclick="abrirEventos()">Gerenciar eventos</button>
-      <button type="button" class="aba" onclick="abrirGerenciarInscricoes()">Gerenciar inscrições</button>
-    </nav>
-
     <!-- Aluno: lista de eventos -->
     <section id="tela-lista">
       <h2>Programação</h2>
@@ -68,83 +60,10 @@
       <button type="button" class="botao" onclick="abrirInscricoes()">Voltar ao início</button>
     </section>
 
-    <!-- Organizador: check-in (lista de presença) -->
-    <section id="tela-checkin" class="escondido">
-      <h2>Lista de presença</h2>
-      <label>Evento
-        <select id="select-checkin" onchange="mostrarInscritos()"></select>
-      </label>
-      <p id="resumo-checkin" class="info"></p>
-      <div id="lista-inscritos"></div>
-    </section>
-
-    <!-- Organizador: gerenciar eventos -->
-    <section id="tela-eventos" class="escondido">
-      <h2 id="titulo-form-evento">Novo evento</h2>
-
-      <form id="form-evento">
-        <label>Título
-          <input type="text" id="evento-titulo">
-        </label>
-
-        <label>Descrição
-          <textarea id="evento-descricao" rows="3"></textarea>
-        </label>
-
-        <label>Data e hora
-          <input type="datetime-local" id="evento-data">
-        </label>
-
-        <label>Local
-          <input type="text" id="evento-local">
-        </label>
-
-        <label>Vagas
-          <input type="number" id="evento-vagas" min="0">
-        </label>
-
-        <p class="erro" id="erro-evento"></p>
-
-        <button type="submit" class="botao">Salvar evento</button>
-        <button type="button" class="botao botao-cinza" onclick="limparFormEvento()">Cancelar</button>
-      </form>
-
-      <h2>Eventos cadastrados</h2>
-      <div id="lista-gerenciar-eventos"></div>
-    </section>
-
-    <!-- Organizador: gerenciar inscrições -->
-    <section id="tela-gerenciar-inscricoes" class="escondido">
-      <h2>Inscrições do evento</h2>
-      <label>Evento
-        <select id="select-inscricoes" onchange="mostrarInscricoesDoEvento()"></select>
-      </label>
-
-      <form id="form-participante" class="escondido">
-        <h3>Editar participante</h3>
-        <label>Nome
-          <input type="text" id="participante-nome">
-        </label>
-
-        <label>E-mail
-          <input type="text" id="participante-email">
-        </label>
-
-        <label>Curso
-          <input type="text" id="participante-curso">
-        </label>
-
-        <p class="erro" id="erro-participante"></p>
-
-        <button type="submit" class="botao">Salvar participante</button>
-        <button type="button" class="botao botao-cinza" onclick="fecharFormParticipante()">Cancelar</button>
-      </form>
-
-      <p class="erro" id="erro-inscricoes"></p>
-      <div id="lista-gerenciar-inscricoes"></div>
-    </section>
   </main>
 
-  <script src="script.js"></script>
+  <!-- A ordem importa: comum.js primeiro, porque aluno.js usa as funções dele -->
+  <script src="comum.js"></script>
+  <script src="aluno.js"></script>
 </body>
 </html>

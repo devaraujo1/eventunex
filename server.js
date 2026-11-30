@@ -1,4 +1,4 @@
-// Carrega as variáveis do arquivo .env (PORT, SUPABASE_URL, SUPABASE_KEY) para process.env
+// Carrega as variáveis do arquivo .env (PORT, SUPABASE_URL, SUPABASE_KEY, ORGANIZADOR_TOKEN) para process.env
 require('dotenv').config();
 const express = require('express');
 const supabase = require('./src/supabase');
@@ -9,13 +9,14 @@ const PORT = process.env.PORT || 3000;
 
 // Permite ler o corpo das requisições em JSON (req.body)
 app.use(express.json());
-// Serve os arquivos da pasta public (index.html, style.css, script.js) na raiz do site
+// Serve os arquivos da pasta public (páginas do aluno e do organizador, CSS e JS) na raiz do site
 app.use(express.static('public'));
 
 // Cada grupo de rotas fica no seu arquivo dentro de src/routes
 app.use('/api/eventos', require('./src/routes/eventos'));
 app.use('/api/participantes', require('./src/routes/participantes'));
 app.use('/api/inscricoes', require('./src/routes/inscricoes'));
+app.use('/api/login', require('./src/routes/login'));
 
 // Rota de teste: faz uma consulta simples no Supabase para ver se a conexão funciona
 app.get('/health', async (req, res) => {

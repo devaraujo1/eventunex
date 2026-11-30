@@ -1,5 +1,8 @@
 const express = require('express');
 const supabase = require('../supabase');
+const exigirOrganizador = require('../auth');
+const { lerId } = require('../validacoes');
+const { contarInscritos } = require('../consultas');
 
 const router = express.Router();
 
@@ -21,54 +24,41 @@ router.post('/', async (req, res) => {
     .eq('id', eventoId)
     .maybeSingle(); // devolve o evento ou null se o id não existir
 
-  if (erroEvento) {
-    return res.status(500).json({ error: erroEvento.message });
-  }
-  if (!evento) {
-    return res.status(404).json({ error: 'Evento não encontrado.' });
-  }
+  if (erroEvento) return res.status(500).json({ error: erroEvento.message });
+  if (!evento) return res.status(404).json({ error: 'Evento não encontrado.' });
+
   if (new Date(evento.data) < new Date()) {
     return res.status(409).json({ error: 'Não é possível realizar inscrição em evento já encerrado.' });
   }
 
   // 2. Verificar se o participante existe
-  const { data: participante, error: erroPart } = await supabase
+  const { data: participante, error: erroParticipante } = await supabase
     .from('participantes')
     .select('id, nome')
     .eq('id', participanteId)
     .maybeSingle();
 
-  if (erroPart) {
-    return res.status(500).json({ error: erroPart.message });
-  }
-  if (!participante) {
-    return res.status(404).json({ error: 'Participante não encontrado.' });
-  }
+  if (erroParticipante) return res.status(500).json({ error: erroParticipante.message });
+  if (!participante) return res.status(404).json({ error: 'Participante não encontrado.' });
 
   // 3. Verificar se já existe inscrição do participante neste evento
-  const { data: jaInscrito, error: erroDup } = await supabase
+  const { data: jaInscrito, error: erroDuplicada } = await supabase
     .from('inscricoes')
     .select('id')
     .eq('evento_id', eventoId)
     .eq('participante_id', participanteId)
     .maybeSingle();
 
-  if (erroDup) {
-    return res.status(500).json({ error: erroDup.message });
-  }
+  if (erroDuplicada) return res.status(500).json({ error: erroDuplicada.message });
+
   if (jaInscrito) {
     return res.status(409).json({ error: 'Participante já está inscrito neste evento.' });
   }
 
   // 4. Conferir se o evento já atingiu o limite de vagas
-  const { count, error: erroContagem } = await supabase
-    .from('inscricoes')
-    .select('*', { count: 'exact', head: true })
-    .eq('evento_id', eventoId);
+  const { count, error: erroContagem } = await contarInscritos(eventoId);
+  if (erroContagem) return res.status(500).json({ error: erroContagem.message });
 
-  if (erroContagem) {
-    return res.status(500).json({ error: erroContagem.message });
-  }
   if (count >= evento.vagas) {
     return res.status(409).json({ error: 'Evento lotado: não há mais vagas disponíveis.' });
   }
@@ -93,11 +83,9 @@ router.post('/', async (req, res) => {
 });
 
 // Realizar check-in (marca presenca = true)
-router.patch('/:id/checkin', async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ error: 'ID inválido.' });
-  }
+router.patch('/:id/checkin', exigirOrganizador, async (req, res) => {
+  const id = lerId(req);
+  if (id === null) return res.status(400).json({ error: 'ID inválido.' });
 
   // Sem corpo marca presença. Com { "presenca": false } desfaz o check-in.
   // req.body pode vir vazio (undefined) quando o PATCH não manda corpo
@@ -113,22 +101,16 @@ router.patch('/:id/checkin', async (req, res) => {
     .select()
     .maybeSingle();
 
-  if (error) {
-    return res.status(500).json({ error: error.message });
-  }
-  if (!data) {
-    return res.status(404).json({ error: 'Inscrição não encontrada.' });
-  }
+  if (error) return res.status(500).json({ error: error.message });
+  if (!data) return res.status(404).json({ error: 'Inscrição não encontrada.' });
 
   return res.status(200).json(data);
 });
 
 // Remover uma inscrição pelo id
-router.delete('/:id', async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ error: 'ID inválido.' });
-  }
+router.delete('/:id', exigirOrganizador, async (req, res) => {
+  const id = lerId(req);
+  if (id === null) return res.status(400).json({ error: 'ID inválido.' });
 
   const { data, error } = await supabase
     .from('inscricoes')
@@ -137,12 +119,8 @@ router.delete('/:id', async (req, res) => {
     .select()
     .maybeSingle();
 
-  if (error) {
-    return res.status(500).json({ error: error.message });
-  }
-  if (!data) {
-    return res.status(404).json({ error: 'Inscrição não encontrada.' });
-  }
+  if (error) return res.status(500).json({ error: error.message });
+  if (!data) return res.status(404).json({ error: 'Inscrição não encontrada.' });
 
   // 204 = deu certo e não há nada para devolver no corpo
   return res.status(204).send();

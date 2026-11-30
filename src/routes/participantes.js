@@ -1,29 +1,9 @@
 const express = require('express');
 const supabase = require('../supabase');
+const exigirOrganizador = require('../auth');
+const { lerId, validarParticipante, montarParticipante } = require('../validacoes');
 
 const router = express.Router();
-
-// Confere nome, e-mail e curso. Devolve a mensagem de erro ou null se estiver tudo certo
-// (usada no POST e no PUT)
-function validarParticipante(body) {
-  const { nome, email, curso } = body;
-
-  if (!nome || !email || !curso) {
-    return 'Campos obrigatórios: nome, email e curso.';
-  }
-
-  // trim() tira os espaços: um nome só com espaços conta como vazio
-  if (String(nome).trim() === '' || String(curso).trim() === '') {
-    return 'Nome e curso não podem ficar em branco.';
-  }
-
-  const emailLimpo = String(email).trim();
-  if (!emailLimpo.includes('@')) {
-    return 'O campo email deve ser válido.';
-  }
-
-  return null;
-}
 
 // Listar participantes
 router.get('/', async (req, res) => {
@@ -32,19 +12,15 @@ router.get('/', async (req, res) => {
     .select('*')
     .order('id', { ascending: true });
 
-  if (error) {
-    return res.status(500).json({ error: error.message });
-  }
+  if (error) return res.status(500).json({ error: error.message });
 
   return res.status(200).json(data);
 });
 
 // Buscar participante por id
 router.get('/:id', async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ error: 'ID inválido.' });
-  }
+  const id = lerId(req);
+  if (id === null) return res.status(400).json({ error: 'ID inválido.' });
 
   const { data, error } = await supabase
     .from('participantes')
@@ -52,13 +28,8 @@ router.get('/:id', async (req, res) => {
     .eq('id', id)
     .maybeSingle(); // devolve o participante ou null (sem erro) quando o id não existe
 
-  if (error) {
-    return res.status(500).json({ error: error.message });
-  }
-
-  if (!data) {
-    return res.status(404).json({ error: 'Participante não encontrado.' });
-  }
+  if (error) return res.status(500).json({ error: error.message });
+  if (!data) return res.status(404).json({ error: 'Participante não encontrado.' });
 
   return res.status(200).json(data);
 });
@@ -66,19 +37,11 @@ router.get('/:id', async (req, res) => {
 // Criar participante
 router.post('/', async (req, res) => {
   const erroValidacao = validarParticipante(req.body);
-  if (erroValidacao) {
-    return res.status(400).json({ error: erroValidacao });
-  }
-
-  const payload = {
-    nome: String(req.body.nome).trim(),
-    email: String(req.body.email).trim().toLowerCase(),
-    curso: String(req.body.curso).trim(),
-  };
+  if (erroValidacao) return res.status(400).json({ error: erroValidacao });
 
   const { data, error } = await supabase
     .from('participantes')
-    .insert([payload])
+    .insert([montarParticipante(req.body)])
     .select()
     .single();
 
@@ -94,26 +57,16 @@ router.post('/', async (req, res) => {
 });
 
 // Atualizar participante por id
-router.put('/:id', async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ error: 'ID inválido.' });
-  }
+router.put('/:id', exigirOrganizador, async (req, res) => {
+  const id = lerId(req);
+  if (id === null) return res.status(400).json({ error: 'ID inválido.' });
 
   const erroValidacao = validarParticipante(req.body);
-  if (erroValidacao) {
-    return res.status(400).json({ error: erroValidacao });
-  }
-
-  const payload = {
-    nome: String(req.body.nome).trim(),
-    email: String(req.body.email).trim().toLowerCase(),
-    curso: String(req.body.curso).trim(),
-  };
+  if (erroValidacao) return res.status(400).json({ error: erroValidacao });
 
   const { data, error } = await supabase
     .from('participantes')
-    .update(payload)
+    .update(montarParticipante(req.body))
     .eq('id', id)
     .select()
     .maybeSingle();
@@ -125,19 +78,15 @@ router.put('/:id', async (req, res) => {
     return res.status(500).json({ error: error.message });
   }
 
-  if (!data) {
-    return res.status(404).json({ error: 'Participante não encontrado.' });
-  }
+  if (!data) return res.status(404).json({ error: 'Participante não encontrado.' });
 
   return res.status(200).json(data);
 });
 
 // Apagar participante por id
-router.delete('/:id', async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ error: 'ID inválido.' });
-  }
+router.delete('/:id', exigirOrganizador, async (req, res) => {
+  const id = lerId(req);
+  if (id === null) return res.status(400).json({ error: 'ID inválido.' });
 
   const { data, error } = await supabase
     .from('participantes')
@@ -146,13 +95,8 @@ router.delete('/:id', async (req, res) => {
     .select()
     .maybeSingle();
 
-  if (error) {
-    return res.status(500).json({ error: error.message });
-  }
-
-  if (!data) {
-    return res.status(404).json({ error: 'Participante não encontrado.' });
-  }
+  if (error) return res.status(500).json({ error: error.message });
+  if (!data) return res.status(404).json({ error: 'Participante não encontrado.' });
 
   // 204 = deu certo e não há nada para devolver no corpo
   return res.status(204).send();
