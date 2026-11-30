@@ -11,7 +11,7 @@ router.post('/', async (req, res) => {
   const { data: organizador, error } = await supabase
     .from('organizadores')
     .select('id, senha')
-    .eq('email', email)
+    .eq('email', String(email).trim().toLowerCase())
     .maybeSingle();
 
   if (error) return res.status(500).json({ error: error.message });
